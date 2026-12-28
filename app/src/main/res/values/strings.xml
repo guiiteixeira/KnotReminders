@@ -11,4 +11,11 @@
     <string name="confirmDeletion">Confirmar exclusão?</string>
     <string name="confirm">Confirmar</string>
     <string name="cancel">Cancelar</string>
+    <string name="notification_channel_name">Lembretes</string>
+    <string name="title_required">Informe um título</string>
+    <string name="invalid_date">Data inválida. Use dd/mm/aaaa hh:mm</string>
+    <string name="exact_alarm_title">Alarme exato</string>
+    <string name="exact_alarm_message">Para este lembrete tocar no horário exato, permita alarmes exatos nas configurações. Sem a permissão, ele pode atrasar alguns minutos.</string>
+    <string name="exact_alarm_open_settings">Abrir configurações</string>
+    <string name="exact_alarm_later">Agora não</string>
 </resources>
