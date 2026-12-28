@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -24,6 +25,7 @@ class MainActivity : AppCompatActivity(), CardAdapter.CardViewHolder.OnReminderL
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        findViewById<View>(R.id.main_root).applySystemBarInsetsPadding()
 
         repository = ReminderRepository(this)
         recyclerView = findViewById(R.id.recyclerview)

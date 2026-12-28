@@ -43,6 +43,7 @@ class ReminderActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_reminder)
+        findViewById<View>(R.id.reminder_root).applySystemBarInsetsPadding()
 
         title = findViewById(R.id.title)
         date = findViewById(R.id.date)

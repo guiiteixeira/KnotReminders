@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-API 26 launcher icon: the original square artwork. API 26+ uses
+     the adaptive icon in drawable-anydpi-v26/ic_launcher.xml instead. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/knotfinger" />
+</layer-list>

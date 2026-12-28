@@ -112,3 +112,7 @@ Modern Android compliance:
 - No backup/sync; reminders live only in the local Room database.
 - The committed `.idea/` folder from 2020 is left as-is; Android Studio will
   regenerate what it needs.
+- Launcher icon: API 26+ uses a real adaptive icon (pink background sampled
+  from the artwork, hand inset into the safe zone); older versions keep the
+  original square/round artwork. The density `mipmap-*` PNGs are still the
+  untouched Android Studio template and are not referenced by the manifest.

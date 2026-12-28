@@ -2,12 +2,19 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
             xmlns:tools="http://schemas.android.com/tools"
             xmlns:app="http://schemas.android.com/apk/res-auto"
+            android:id="@+id/reminder_root"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:fillViewport="true"
             tools:context=".ReminderActivity">
+    <!-- wrap_content (not match_parent): inside a ScrollView, match_parent
+         pins the form to the viewport height, so the overflowing content
+         is compressed/clipped and the top fields can end up off-screen
+         with no scroll range to bring them back. -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         >
 
         <Spinner
@@ -115,6 +122,8 @@
 
         <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/textInputLayout"
+                style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+                android:hint="Título"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
@@ -130,7 +139,6 @@
                     android:id="@+id/title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Título"
                     android:textColor="@drawable/edit_text_selector"
 
                     />
