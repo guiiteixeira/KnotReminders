@@ -1,70 +1,85 @@
 package com.example.knot
 
-import android.R
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.knot.adapter.CardAdapter
 import com.example.knot.repository.ReminderRepository
-
+import com.example.knot.tasks.Background
 
 class MainActivity : AppCompatActivity(), CardAdapter.CardViewHolder.OnReminderListener {
 
-    lateinit var recyclerView: RecyclerView
-    lateinit var repository: ReminderRepository
+    private lateinit var recyclerView: RecyclerView
+    private lateinit var repository: ReminderRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(com.example.knot.R.layout.activity_main)
+        setContentView(R.layout.activity_main)
 
         repository = ReminderRepository(this)
-        recyclerView = findViewById(com.example.knot.R.id.recyclerview) as RecyclerView
+        recyclerView = findViewById(R.id.recyclerview)
+        recyclerView.layoutManager = LinearLayoutManager(this)
+
+        requestNotificationPermission()
     }
 
     override fun onResume() {
         super.onResume()
-        var layoutManager = LinearLayoutManager(this)
-        var rvAdapter = CardAdapter(repository,this)
-        recyclerView.layoutManager = layoutManager
-        recyclerView.adapter = rvAdapter
+        Background.run({ repository.getAll() }) { reminders ->
+            recyclerView.adapter = CardAdapter(reminders, this)
+        }
     }
 
-    override fun onReminderClick(position: Int) {
-        var bundle = Bundle()
-        bundle.putSerializable("reminder", position)
-
-        var intent = Intent(this, ReminderActivity::class.java).apply {
-            putExtras(bundle)
+    override fun onReminderClick(reminderId: Long) {
+        val intent = Intent(this, ReminderActivity::class.java).apply {
+            putExtra(ReminderActivity.EXTRA_REMINDER_ID, reminderId)
         }
         startActivity(intent)
     }
 
-    override fun onCreateOptionsMenu(menu: Menu?): Boolean {
-        menuInflater.inflate(com.example.knot.R.menu.menu_layout, menu)
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_layout, menu)
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.getItemId()) {
-            com.example.knot.R.id.addReminderBtn -> {
-                var bundle = Bundle()
-
-                var intent = Intent(this, ReminderActivity::class.java).apply {
-                    putExtras(bundle)
-                }
-
-                startActivity(intent)
+        return when (item.itemId) {
+            R.id.addReminderBtn -> {
+                startActivity(Intent(this, ReminderActivity::class.java))
                 true
             }
-            com.example.knot.R.id.quitBtn -> {
+            R.id.quitBtn -> {
                 finish()
                 true
             }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    /** Android 13+ requires a runtime grant before notifications can show. */
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_POST_NOTIFICATIONS
+            )
+        }
+    }
+
+    companion object {
+        private const val REQUEST_POST_NOTIFICATIONS = 1001
     }
 }

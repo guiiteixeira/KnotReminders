@@ -1,51 +1,44 @@
 package com.example.knot
 
-import android.annotation.TargetApi
-import android.app.*
-import android.app.DatePickerDialog.OnDateSetListener
-import android.app.TimePickerDialog.OnTimeSetListener
-import android.content.Context
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.view.View.OnFocusChangeListener
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Spinner
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.JobIntentService.enqueueWork
 import com.example.knot.model.Frequency
 import com.example.knot.model.Reminder
 import com.example.knot.repository.ReminderRepository
-import com.example.knot.tasks.FillEditScreenTask
-import com.example.knot.tasks.alarm.AlarmReceiver
-import com.example.knot.tasks.alarm.NotificationIntentService
+import com.example.knot.tasks.Background
+import com.example.knot.tasks.alarm.AlarmScheduler
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
-import com.google.gson.Gson
-import java.io.Serializable
-import java.text.SimpleDateFormat
-import java.util.*
 import java.text.ParseException
-
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 class ReminderActivity : AppCompatActivity() {
 
-    lateinit var title: TextInputEditText
-    lateinit var date: EditText
-    lateinit var frequency: Spinner
-    lateinit var description: EditText
-    lateinit var resume: EditText
-    var editar: Boolean = false
-    var hadFrequency: Boolean = false
-    lateinit var reminder: Reminder
-    lateinit var reminderRePository: ReminderRepository
-    lateinit var dateFormatted: String
-    lateinit var timeFormatted: String
+    private lateinit var title: TextInputEditText
+    private lateinit var date: EditText
+    private lateinit var frequency: Spinner
+    private lateinit var description: EditText
+    private lateinit var resume: EditText
 
+    private var editar: Boolean = false
+    private var reminder: Reminder? = null
+    private lateinit var reminderRepository: ReminderRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,240 +46,207 @@ class ReminderActivity : AppCompatActivity() {
 
         title = findViewById(R.id.title)
         date = findViewById(R.id.date)
-        frequency = findViewById(R.id.spinner) as Spinner
+        frequency = findViewById(R.id.spinner)
         description = findViewById(R.id.description)
         resume = findViewById(R.id.resume)
 
-        reminderRePository = ReminderRepository(this)
-        var index = intent.extras?.getSerializable("reminder") as Int?
+        reminderRepository = ReminderRepository(this)
 
-
-        ArrayAdapter.createFromResource(this, R.array.spinner_options, android.R.layout.simple_spinner_item)
-            .also { adapter ->
-                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                frequency.adapter = adapter
-            }
-
-        if(index != null) {
-            fillReminderToEdit(index)
-            Thread(Runnable {
-                this.reminder = reminderRePository.getByIndex(index) as Reminder
-                if(reminder.frequency != Frequency.NUNCA) hadFrequency = true
-            }).start()
+        ArrayAdapter.createFromResource(
+            this,
+            R.array.spinner_options,
+            android.R.layout.simple_spinner_item
+        ).also { adapter ->
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            frequency.adapter = adapter
         }
 
-        date.setOnFocusChangeListener(OnFocusChangeListener { view, hasFocus ->
-            if (hasFocus) {
-                onDateFocus(view)
+        val reminderId = intent.getLongExtra(EXTRA_REMINDER_ID, NO_REMINDER)
+        if (reminderId != NO_REMINDER) {
+            editar = true
+            setFieldsEnabled(false)
+            Background.run({ reminderRepository.getById(reminderId) }) { loaded ->
+                reminder = loaded
+                if (loaded != null) fillEditScreen(loaded)
             }
-        })
+        }
 
-
+        date.setOnFocusChangeListener { view, hasFocus ->
+            if (hasFocus) onDateFocus(view)
+        }
     }
 
-    fun fillReminderToEdit(index: Int){
-        editar = true
-
-        FillEditScreenTask(reminderRePository,title,date,frequency,description,resume, index).execute()
-
-        title.isEnabled = false
-        date.isEnabled = false
-        frequency.isEnabled = false
-        description.isEnabled = false
-        resume.isEnabled = false
+    private fun fillEditScreen(reminder: Reminder) {
+        title.setText(reminder.title)
+        date.setText(dateFormat().format(reminder.firstAlertDate))
+        description.setText(reminder.description)
+        resume.setText(reminder.resume)
+        // Spinner order matches the Frequency declaration order and the
+        // spinner_options string array.
+        frequency.setSelection(reminder.frequency.ordinal)
     }
 
-    override fun onCreateOptionsMenu(menu: Menu?): Boolean {
-        if(editar) {
+    private fun setFieldsEnabled(enabled: Boolean) {
+        title.isEnabled = enabled
+        date.isEnabled = enabled
+        frequency.isEnabled = enabled
+        description.isEnabled = enabled
+        resume.isEnabled = enabled
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        if (editar) {
             menuInflater.inflate(R.menu.menu_secondary_layout, menu)
         }
         return true
     }
 
-    fun removerReminder(){
-        if(editar){
-            if(hadFrequency){
-                cancelaAlarme()
-            }
-            this.reminderRePository.deleteReminder(this.reminder)
-            finish()
-        }
-    }
-
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.getItemId()) {
+        return when (item.itemId) {
             R.id.removeReminderBtn -> {
                 MaterialAlertDialogBuilder(this)
                     .setTitle(resources.getString(R.string.confirmDeletion))
-                    .setNeutralButton(resources.getString(R.string.cancel)) { dialog, which ->
-
-                    }
-                    .setPositiveButton(resources.getString(R.string.confirm)) { dialog, which ->
+                    .setNeutralButton(resources.getString(R.string.cancel)) { _, _ -> }
+                    .setPositiveButton(resources.getString(R.string.confirm)) { _, _ ->
                         removerReminder()
                     }
                     .show()
                 true
             }
             R.id.editReminderBtn -> {
-                title.isEnabled = true
-                date.isEnabled = true
-                frequency.isEnabled = true
-                description.isEnabled = true
-                resume.isEnabled = true
+                setFieldsEnabled(true)
                 true
             }
             else -> super.onOptionsItemSelected(item)
         }
     }
 
-    fun onCancelClick(view: View){
+    private fun removerReminder() {
+        val current = reminder ?: return
+        Background.run {
+            reminderRepository.deleteReminder(current)
+            AlarmScheduler.cancel(applicationContext, current.id)
+        }
         finish()
     }
 
-    fun getReminder(){
+    fun onCancelClick(view: View) {
+        finish()
+    }
 
-        var resumeText = resume.text.toString()
-        var titleText = title.text.toString()
-        var descriptionText = description.text.toString()
-
-        var frequency = frequency.selectedItem.toString()
-        var frequencyParam: Frequency?
-
-        val array = resources.getStringArray(R.array.spinner_options) as Array<String>
-
-        when(frequency){
-            array.get(0) -> {
-                frequencyParam = Frequency.NUNCA
-                true
-            }
-            array.get(1) -> {
-                frequencyParam = Frequency.UNICA_VEZ
-                true
-            }
-            array.get(2) -> {
-                frequencyParam = Frequency.HORA_EM_HORA
-                true
-            }
-            array.get(3) -> {
-                frequencyParam = Frequency.DIARIO
-                true
-            }
-            array.get(4) -> {
-                frequencyParam = Frequency.SEMANAL
-                true
-            }
-            array.get(5) -> {
-                frequencyParam = Frequency.MENSAL
-                true
-            }
-            else -> {
-                frequencyParam = Frequency.UNICA_VEZ
-                true
-            }
+    fun onSaveClick(view: View) {
+        val titleText = title.text.toString().trim()
+        if (titleText.isEmpty()) {
+            Toast.makeText(this, R.string.title_required, Toast.LENGTH_SHORT).show()
+            return
         }
 
-        var formater = SimpleDateFormat("dd/MM/yyyy HH:mm")
-        lateinit var date: Date
-
-        try {
-            date = formater.parse(this.date.text.toString())
-        }catch ( ex: ParseException){
-            date = Date()
+        val alertDate = try {
+            dateFormat().parse(date.text.toString().trim())
+        } catch (ex: ParseException) {
+            null
+        }
+        if (alertDate == null) {
+            // The 2020 version silently replaced an unparsable date with
+            // "now", so the reminder fired immediately without explanation.
+            Toast.makeText(this, R.string.invalid_date, Toast.LENGTH_SHORT).show()
+            return
         }
 
+        val frequencyParam = Frequency.values()[frequency.selectedItemPosition]
+        val resumeText = resume.text.toString()
+        val descriptionText = description.text.toString()
+        val existing = reminder
 
-        if(editar){
-            reminder.title = titleText
-            reminder.resume = resumeText
-            reminder.description = descriptionText
-            reminder.firstAlertDate = date
-            reminder.frequency = frequencyParam
-        }else {
-            this.reminder = Reminder(
+        if (editar && existing == null) {
+            // Still loading from the database; ignore the tap.
+            return
+        }
+
+        val toSave = if (editar && existing != null) {
+            existing.apply {
+                this.title = titleText
+                this.resume = resumeText
+                this.description = descriptionText
+                this.firstAlertDate = alertDate
+                this.frequency = frequencyParam
+            }
+        } else {
+            Reminder(
                 0L,
-                    titleText,
-                    resumeText,
-                    descriptionText,
-                    Date(),
-                    frequencyParam,
-                    date
+                titleText,
+                resumeText,
+                descriptionText,
+                Date(),
+                frequencyParam,
+                alertDate
             )
         }
-    }
 
-    fun onSaveClick(view: View){
-        getReminder()
-        if(editar){
-            this.reminderRePository.updateReminder(reminder)
-            if(hadFrequency){
-                cancelaAlarme()
+        Background.run({
+            if (editar) {
+                reminderRepository.updateReminder(toSave)
+            } else {
+                // Wait for the generated id before scheduling: scheduling
+                // with id 0 made every new reminder share one alarm.
+                reminderRepository.addReminder(toSave)
             }
-            if(reminder.frequency != Frequency.NUNCA){
-                criaAlarme()
+            AlarmScheduler.cancel(applicationContext, toSave.id)
+            AlarmScheduler.schedule(applicationContext, toSave)
+            toSave
+        }) { saved ->
+            maybeOfferExactAlarmSettings(saved)
+        }
+    }
+
+    /**
+     * One-time reminders are exact when allowed. On Android 12+ the user may
+     * need to grant that in Settings; the alarm still fires inexactly if
+     * they decline.
+     */
+    private fun maybeOfferExactAlarmSettings(saved: Reminder) {
+        if (saved.frequency != Frequency.UNICA_VEZ ||
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            AlarmScheduler.canScheduleExactAlarms(this)
+        ) {
+            finish()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.exact_alarm_title)
+            .setMessage(R.string.exact_alarm_message)
+            .setNeutralButton(R.string.exact_alarm_later) { _, _ -> finish() }
+            .setPositiveButton(R.string.exact_alarm_open_settings) { _, _ ->
+                startActivity(
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                )
+                finish()
             }
-        }else{
-            this.reminderRePository.addReminder(reminder)
-            if(reminder.frequency != Frequency.NUNCA){
-                criaAlarme()
-            }
-        }
-        finish()
+            .setOnCancelListener { finish() }
+            .show()
     }
 
-
-    fun criaAlarme(){
-
-        var bundle: Bundle = Bundle()
-        bundle.putSerializable("reminder",reminder)
-
-        var intent: Intent = Intent(applicationContext,NotificationIntentService::class.java).apply {
-            putExtras(bundle)
-        }
-
-        startService(intent)
-
-    }
-
-    fun cancelaAlarme(){
-        val alarmManager =
-            getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-        var notificationIntent = Intent(applicationContext, AlarmReceiver::class.java)
-
-        var gson: Gson = Gson()
-
-        notificationIntent.action = reminder.id.toString()
-        notificationIntent.putExtra("reminder",gson.toJson(reminder))
-
-        var pendingIntent: PendingIntent = PendingIntent.getBroadcast(applicationContext,1,notificationIntent,PendingIntent.FLAG_UPDATE_CURRENT)
-        alarmManager?.cancel(pendingIntent)
-    }
-
-    fun onDateFocus(view: View){
-
-        lateinit var date: Date
-        if(editar){
-           date = this.reminder.firstAlertDate
-        }else{
-            date = Date()
-        }
-
-        var calendar = Calendar.getInstance()
-        calendar.time = date
+    fun onDateFocus(view: View) {
+        val initial = reminder?.firstAlertDate ?: Date()
+        val calendar = Calendar.getInstance().apply { time = initial }
 
         val datePickerDialog = DatePickerDialog(
-            this@ReminderActivity,
-            OnDateSetListener { view, year, monthOfYear, dayOfMonth ->
-                dateFormatted = (dayOfMonth.toString() + "/" + (monthOfYear + 1) + "/" + year)
-
+            this,
+            { _, year, monthOfYear, dayOfMonth ->
+                val dateFormatted = String.format(
+                    Locale.US, "%02d/%02d/%04d", dayOfMonth, monthOfYear + 1, year
+                )
                 val timePickerDialog = TimePickerDialog(
-                    this@ReminderActivity,
-                    OnTimeSetListener { view, hourOfDay, minute ->
-                        timeFormatted = (hourOfDay.toString() + ":" + minute.toString())
-                        this.date.setText(dateFormatted + " " + timeFormatted)
+                    this,
+                    { _, hourOfDay, minute ->
+                        val timeFormatted = String.format(Locale.US, "%02d:%02d", hourOfDay, minute)
+                        date.setText("$dateFormatted $timeFormatted")
                     },
                     calendar.get(Calendar.HOUR_OF_DAY),
                     calendar.get(Calendar.MINUTE),
-        true
+                    true
                 )
                 timePickerDialog.show()
             },
@@ -297,4 +257,11 @@ class ReminderActivity : AppCompatActivity() {
         datePickerDialog.show()
     }
 
+    private fun dateFormat(): SimpleDateFormat =
+        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).apply { isLenient = false }
+
+    companion object {
+        const val EXTRA_REMINDER_ID = "reminderId"
+        private const val NO_REMINDER = -1L
+    }
 }

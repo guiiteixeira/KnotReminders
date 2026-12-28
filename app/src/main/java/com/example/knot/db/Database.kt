@@ -5,19 +5,15 @@ import androidx.room.Room
 
 object Database {
 
-    @get:Synchronized
+    @Volatile
     private var db: AppDatabase? = null
-        private get
-        private set
 
-    fun getDatabase(context: Context): AppDatabase?{
-        if (db == null){
-            db = Room.databaseBuilder(
-                context,
+    fun getDatabase(context: Context): AppDatabase {
+        return db ?: synchronized(this) {
+            db ?: Room.databaseBuilder(
+                context.applicationContext,
                 AppDatabase::class.java, "database-name"
-            ).build()
+            ).build().also { db = it }
         }
-        return db
     }
-
 }
