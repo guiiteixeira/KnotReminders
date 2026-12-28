@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive-icon foreground. The 108dp layer is masked to roughly the
+     center 72dp (66dp safe zone), so the artwork is inset by 21dp into
+     the center 66dp: the whole hand stays inside every mask shape, and
+     the artwork's pink (#FCA7A7) matches the background color exactly,
+     so no square edge is visible. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/knotfinger"
+    android:insetLeft="21dp"
+    android:insetTop="21dp"
+    android:insetRight="21dp"
+    android:insetBottom="21dp" />

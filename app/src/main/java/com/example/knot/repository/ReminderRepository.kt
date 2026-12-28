@@ -1,47 +1,40 @@
 package com.example.knot.repository
 
 import android.content.Context
-import android.os.AsyncTask
 import com.example.knot.db.AppDatabase
 import com.example.knot.db.Database
 import com.example.knot.model.Reminder
-import com.example.knot.tasks.DeleteReminderTask
-import com.example.knot.tasks.InsertReminderTask
-import com.example.knot.tasks.UpdateReminderTask
-import java.io.Serializable
-import kotlin.collections.ArrayList
 
-class ReminderRepository(var context: Context): Serializable {
+/**
+ * Synchronous repository: every method must be called off the main thread
+ * (see com.example.knot.tasks.Background). The 2020 version hid AsyncTasks
+ * inside each method, which made it impossible to know the generated id of
+ * a new reminder before scheduling its alarm.
+ */
+class ReminderRepository(context: Context) {
 
-    val db: AppDatabase
+    private val db: AppDatabase = Database.getDatabase(context)
 
-    init {
-        db = Database.getDatabase(context) as AppDatabase
+    /** Inserts and returns the generated reminder id. */
+    fun addReminder(reminder: Reminder): Long {
+        val id = db.reminderDAO().insertAll(reminder).first()
+        reminder.id = id
+        return id
     }
 
-    fun addReminder(reminder: Reminder){
-        InsertReminderTask(db,reminder).execute()
+    fun deleteReminder(reminder: Reminder) {
+        db.reminderDAO().delete(reminder)
     }
 
-    fun deleteReminder(reminder: Reminder){
-        DeleteReminderTask(db,reminder).execute()
-    }
-
-    fun getById(reminderId: Long): Reminder?{
+    fun getById(reminderId: Long): Reminder? {
         return db.reminderDAO().getById(reminderId)
     }
 
-    fun getByIndex(index: Int): Reminder?{
-        var reminders: List<Reminder> = db.reminderDAO().getAll()
-        return reminders.get(index)
+    fun getAll(): List<Reminder> {
+        return db.reminderDAO().getAll()
     }
 
-    fun getItemCount(): Int{
-        var reminders: List<Reminder> = db.reminderDAO().getAll()
-        return reminders.size
-    }
-
-    fun updateReminder(reminder: Reminder){
-        UpdateReminderTask(db,reminder).execute()
+    fun updateReminder(reminder: Reminder) {
+        db.reminderDAO().updateReminder(reminder)
     }
 }
